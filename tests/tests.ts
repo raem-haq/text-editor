@@ -3,6 +3,7 @@ import { ArrayLinesBackend } from '../backends/arrayLines.js';
 import { PieceTableBackend } from '../backends/pieceTable.js';
 import { GapBufferBackend } from '../backends/gapBuffer.js';
 import type { TextBackend } from '../backends/types.js';
+import { Editor } from '../editor/editor.js';
 
 type BackendFactory = (text?: string) => TextBackend;
 
@@ -98,5 +99,25 @@ describe.each(implementations)('%s backend', (_name, createBackend) => {
         backend.insertText({ line: 0, column: 2 }, '');
         backend.deleteRange({ line: 0, column: 2 }, { line: 0, column: 2 });
         expect(backend.text).toBe('text');
+    });
+});
+
+describe.each(implementations)('%s editor', (_name, createBackend) => {
+    test('insert text at the cursor', () => {
+        const editor = new Editor(createBackend('hello'));
+        editor.setCursor({ line: 0, column: 2 });
+        editor.apply({ type: 'insert', text: 'Xylo\nphone' });
+
+        expect(editor.text).toBe('heXylo\nphonello');
+        expect(editor.cursor).toEqual({ line: 1, column: 5 });
+    });
+
+    test('handles enter', () => {
+        const editor = new Editor(createBackend('hello'));
+        editor.setCursor({ line: 0, column: 2 });
+        editor.apply({ type: 'enter' });
+
+        expect(editor.text).toBe('he\nllo');
+        expect(editor.cursor).toEqual({ line: 1, column: 0 });
     });
 });
