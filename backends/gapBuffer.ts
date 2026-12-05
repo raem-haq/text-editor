@@ -1,5 +1,6 @@
 import type { BackendMemento, TextBackend } from './types.js';
 import type { Position } from '../model/types.js';
+import { Scenario } from '../performance_analysis/benchmarkTypes.js';
 
 export type GapBufferMemento = Extract<BackendMemento, { kind: 'gap-buffer' }>;
 
@@ -189,6 +190,21 @@ export class GapBufferBackend implements TextBackend {
         }
         this.cursorOffset = bounded;
     }
+
+    mimicScenario(scenario: Scenario): void{
+        let scenarioText : string = "";
+        const {charsPerLine, documentLines} = scenario;
+        for (let i = 0; i < documentLines - 1; i++){
+            scenarioText += "x".repeat(charsPerLine) + "\n";
+        }
+        scenarioText += "x".repeat(charsPerLine)
+        this.buffer = new Uint16Array(Math.max(64, scenarioText.length * 2));
+        this.gapStart = scenarioText.length;
+        this.gapEnd = this.buffer.length;
+        this.writeText(scenarioText, 0);
+        this.cursorOffset = scenarioText.length;
+        this.textCache = scenarioText;
+    }    
 
     private ensureWritableBuffer(): void {
         // Memento buffers are copy-on-write; slice() duplicates all physical slots.
