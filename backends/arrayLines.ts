@@ -165,9 +165,12 @@ export class ArrayLinesBackend implements TextBackend {
 
     mimicScenario(scenario: Scenario){
         const {charsPerLine, documentLines} = scenario;
+        this.lines = [];
         for (let i = 0; i < documentLines; i++){
             this.lines[i] = "x".repeat(charsPerLine);
         }
+        this.cursorPosition = { line: 0, column: 0 };
+        this.rebuildLineOffsets();
     }
 
     private rebuildLineOffsets(): void {

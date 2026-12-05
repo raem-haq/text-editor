@@ -88,7 +88,9 @@ export class Editor {
         }
     }
 
-    createScenario()
+    mimicScenario(scenario: Scenario) {
+        this.backend.mimicScenario(scenario);
+    }
 
     copyText(): string {
         if (this.selection === null) return '';

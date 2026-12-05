@@ -5,6 +5,7 @@ import type {
     TextBackend,
 } from './types.js';
 import type { Position } from '../model/types.js';
+import type { Scenario } from '../performance_analysis/benchmarkTypes.js';
 
 type Node = PieceTableNode;
 type Piece = PieceTablePiece;
@@ -137,6 +138,20 @@ export class PieceTableBackend implements TextBackend {
         this.root = memento.root;
         this.cursorOffset = memento.cursorOffset;
         this.priorityState = memento.priorityState;
+    }
+
+    mimicScenario(scenario: Scenario): void {
+        const { charsPerLine, documentLines } = scenario;
+        let text = '';
+        for (let line = 0; line < documentLines - 1; line++) {
+            text += 'x'.repeat(charsPerLine) + '\n';
+        }
+        text += 'x'.repeat(charsPerLine);
+
+        this.original = text;
+        this.addBuffer = '';
+        this.root = this.treeForSource('original', 0, text.length);
+        this.cursorOffset = text.length;
     }
 
     private lineStart(line: number): number {
