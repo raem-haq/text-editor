@@ -1,9 +1,4 @@
-import type {
-    BackendMemento,
-    PieceTableNode,
-    PieceTablePiece,
-    TextBackend,
-} from './types.js';
+import type { BackendMemento, PieceTableNode, PieceTablePiece, TextBackend } from './types.js';
 import type { Position } from '../model/types.js';
 import type { Scenario } from '../performance_analysis/benchmarkTypes.js';
 
@@ -11,7 +6,6 @@ type Node = PieceTableNode;
 type Piece = PieceTablePiece;
 
 type PieceTableMemento = Extract<BackendMemento, { kind: 'piece-table' }>;
-
 
 export class PieceTableBackend implements TextBackend {
     readonly kind = 'piece-table';
@@ -96,9 +90,7 @@ export class PieceTableBackend implements TextBackend {
         }
         const lineStart = this.lineStart(position.line);
         const lineEnd =
-            position.line + 1 < this.lineCount
-                ? this.newlineOffset(position.line)
-                : this.length;
+            position.line + 1 < this.lineCount ? this.newlineOffset(position.line) : this.length;
         if (position.column < 0 || position.column > lineEnd - lineStart) {
             throw new RangeError('Position is out of range.');
         }

@@ -12,7 +12,7 @@ export class EditorHistory {
             throw new RangeError('History limit must be a positive integer.');
         }
     }
-    
+
     record(editor: Editor, action: EditorAction): void {
         const category = this.actionToCategory(action);
         if (category === null || !this.actionChangesDocument(editor, action)) {
@@ -32,7 +32,7 @@ export class EditorHistory {
             this.undoStack[this.undoStack.length - 1] = {
                 ...previous,
                 time: Date.now(),
-            };// this is only needed because time is read-only, is this an O(1) because it feels O(n)
+            }; // this is only needed because time is read-only, is this an O(1) because it feels O(n)
         } else {
             this.undoStack.push(editor.captureMemento(category));
             this.openBlockCategory = category;

@@ -56,5 +56,5 @@ export interface TextBackend {
     offsetToPosition(offset: number): Position;
     captureMemento(): BackendMemento;
     restoreMemento(memento: BackendMemento): void;
-    mimicScenario(scenario: Scenario) : void;
+    mimicScenario(scenario: Scenario): void;
 }

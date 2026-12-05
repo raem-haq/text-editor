@@ -76,7 +76,9 @@ export class ArrayLinesBackend implements TextBackend {
             for (let i = 1; i < insertedLines.length; i++) {
                 this.lines.splice(position.line + i, 0, insertedLines[i]!);
             }
-            this.lines[position.line + insertedLines.length - 1] += originalLine.slice(position.column);
+            this.lines[position.line + insertedLines.length - 1] += originalLine.slice(
+                position.column,
+            );
             this.cursorPosition = {
                 line: position.line + insertedLines.length - 1,
                 column: insertedLines.at(-1)!.length,
@@ -163,11 +165,11 @@ export class ArrayLinesBackend implements TextBackend {
         this.rebuildLineOffsets();
     }
 
-    mimicScenario(scenario: Scenario){
-        const {charsPerLine, documentLines} = scenario;
+    mimicScenario(scenario: Scenario) {
+        const { charsPerLine, documentLines } = scenario;
         this.lines = [];
-        for (let i = 0; i < documentLines; i++){
-            this.lines[i] = "x".repeat(charsPerLine);
+        for (let i = 0; i < documentLines; i++) {
+            this.lines[i] = 'x'.repeat(charsPerLine);
         }
         this.cursorPosition = { line: 0, column: 0 };
         this.rebuildLineOffsets();

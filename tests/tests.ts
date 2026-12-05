@@ -7,99 +7,96 @@ import type { TextBackend } from '../backends/types.js';
 type BackendFactory = (text?: string) => TextBackend;
 
 const implementations: Array<[string, BackendFactory]> = [
-  ['array lines', (text = '') => new ArrayLinesBackend(text)],
-  ['piece table', (text = '') => new PieceTableBackend(text)],
-  ['gap buffer', (text = '') => new GapBufferBackend(text)],
+    ['array lines', (text = '') => new ArrayLinesBackend(text)],
+    ['piece table', (text = '') => new PieceTableBackend(text)],
+    ['gap buffer', (text = '') => new GapBufferBackend(text)],
 ];
 
 describe.each(implementations)('%s backend', (_name, createBackend) => {
-  test('inserts text at the beginning and in the middle', () => {
-    const backend = createBackend();
-    backend.insertText({ line: 0, column: 0 }, 'hello');
-    backend.insertText({ line: 0, column: 2 }, 'X');
-    expect(backend.text).toBe('heXllo');
-  });
-  
-  test('inserts a multiline string', () => {
-    const backend = createBackend();
-    backend.insertText({ line: 0, column: 0 }, 'hello');
-    backend.insertText({ line: 0, column: 2 }, ' one\nline ');
-    expect(backend.text).toBe('he one\nline llo');
-    expect(backend.lineCount).toBe(2);
-  });
+    test('inserts text at the beginning and in the middle', () => {
+        const backend = createBackend();
+        backend.insertText({ line: 0, column: 0 }, 'hello');
+        backend.insertText({ line: 0, column: 2 }, 'X');
+        expect(backend.text).toBe('heXllo');
+    });
 
-  test('deletes a range within a line', () => {
-    const backend = createBackend('abcdef');
-    backend.deleteRange({ line: 0, column: 1 }, { line: 0, column: 4 });
-    expect(backend.text).toBe('aef');
-  });
+    test('inserts a multiline string', () => {
+        const backend = createBackend();
+        backend.insertText({ line: 0, column: 0 }, 'hello');
+        backend.insertText({ line: 0, column: 2 }, ' one\nline ');
+        expect(backend.text).toBe('he one\nline llo');
+        expect(backend.lineCount).toBe(2);
+    });
 
-  test('deletes across lines', () => {
-    const backend = createBackend('one\ntwo\nthree');
-    backend.deleteRange({ line: 0, column: 2 }, { line: 2, column: 2 });
-    expect(backend.text).toBe('onree');
-  });
+    test('deletes a range within a line', () => {
+        const backend = createBackend('abcdef');
+        backend.deleteRange({ line: 0, column: 1 }, { line: 0, column: 4 });
+        expect(backend.text).toBe('aef');
+    });
 
-  test('normalizes reversed delete and range positions', () => {
-    const backend = createBackend('abcdef');
-    expect(
-      backend.getTextRange({ line: 0, column: 5 }, { line: 0, column: 2 }),
-    ).toBe('cde');
+    test('deletes across lines', () => {
+        const backend = createBackend('one\ntwo\nthree');
+        backend.deleteRange({ line: 0, column: 2 }, { line: 2, column: 2 });
+        expect(backend.text).toBe('onree');
+    });
 
-    backend.deleteRange({ line: 0, column: 5 }, { line: 0, column: 2 });
-    expect(backend.text).toBe('abf');
-  });
+    test('normalizes reversed delete and range positions', () => {
+        const backend = createBackend('abcdef');
+        expect(backend.getTextRange({ line: 0, column: 5 }, { line: 0, column: 2 })).toBe('cde');
 
-  test('moves and reads cursor positions', () => {
-    const backend = createBackend('ab\ncd');
-    backend.moveCursor({ line: 1, column: 1 });
-    expect(backend.getCursor()).toEqual({ line: 1, column: 1 });
-  });
+        backend.deleteRange({ line: 0, column: 5 }, { line: 0, column: 2 });
+        expect(backend.text).toBe('abf');
+    });
 
-  test('gets lines and line count', () => {
-    const backend = createBackend('ab\n\ncd');
-    expect(backend.lineCount).toBe(3);
-    expect(backend.getLine(0)).toBe('ab');
-    expect(backend.getLine(1)).toBe('');
-    expect(backend.getLine(2)).toBe('cd');
-  });
+    test('moves and reads cursor positions', () => {
+        const backend = createBackend('ab\ncd');
+        backend.moveCursor({ line: 1, column: 1 });
+        expect(backend.getCursor()).toEqual({ line: 1, column: 1 });
+    });
 
-  test('converts positions and offsets consistently', () => {
-    const backend = createBackend('ab\ncd');
-    for (const position of [
-      { line: 0, column: 0 },
-      { line: 0, column: 2 },
-      { line: 1, column: 0 },
-      { line: 1, column: 2 },
-    ]) {
-      const offset = backend.positionToOffset(position);
-      expect(backend.offsetToPosition(offset)).toEqual(position);
-    }
-  });
+    test('gets lines and line count', () => {
+        const backend = createBackend('ab\n\ncd');
+        expect(backend.lineCount).toBe(3);
+        expect(backend.getLine(0)).toBe('ab');
+        expect(backend.getLine(1)).toBe('');
+        expect(backend.getLine(2)).toBe('cd');
+    });
 
-  test('captures and restores mementos', () => {
-    const backend = createBackend('before');
-    backend.moveCursor({ line: 0, column: 3 });
-    const saved = backend.captureMemento();
+    test('converts positions and offsets consistently', () => {
+        const backend = createBackend('ab\ncd');
+        for (const position of [
+            { line: 0, column: 0 },
+            { line: 0, column: 2 },
+            { line: 1, column: 0 },
+            { line: 1, column: 2 },
+        ]) {
+            const offset = backend.positionToOffset(position);
+            expect(backend.offsetToPosition(offset)).toEqual(position);
+        }
+    });
 
-    backend.insertText({ line: 0, column: 3 }, '-after');
-    backend.restoreMemento(saved);
+    test('captures and restores mementos', () => {
+        const backend = createBackend('before');
+        backend.moveCursor({ line: 0, column: 3 });
+        const saved = backend.captureMemento();
 
-    expect(backend.text).toBe('before');
-    expect(backend.getCursor()).toEqual({ line: 0, column: 3 });
-  });
+        backend.insertText({ line: 0, column: 3 }, '-after');
+        backend.restoreMemento(saved);
 
-  test('rejects out-of-range positions', () => {
-    const backend = createBackend('a');
-    expect(() => backend.moveCursor({ line: 1, column: 0 })).toThrow(RangeError);
-    expect(() => backend.moveCursor({ line: 0, column: 2 })).toThrow(RangeError);
-  });
+        expect(backend.text).toBe('before');
+        expect(backend.getCursor()).toEqual({ line: 0, column: 3 });
+    });
 
-  test('handles empty insertions and deletions', () => {
-    const backend = createBackend('text');
-    backend.insertText({ line: 0, column: 2 }, '');
-    backend.deleteRange({ line: 0, column: 2 }, { line: 0, column: 2 });
-    expect(backend.text).toBe('text');
-  });
+    test('rejects out-of-range positions', () => {
+        const backend = createBackend('a');
+        expect(() => backend.moveCursor({ line: 1, column: 0 })).toThrow(RangeError);
+        expect(() => backend.moveCursor({ line: 0, column: 2 })).toThrow(RangeError);
+    });
+
+    test('handles empty insertions and deletions', () => {
+        const backend = createBackend('text');
+        backend.insertText({ line: 0, column: 2 }, '');
+        backend.deleteRange({ line: 0, column: 2 }, { line: 0, column: 2 });
+        expect(backend.text).toBe('text');
+    });
 });
-

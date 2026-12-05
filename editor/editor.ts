@@ -2,7 +2,7 @@ import type { TextBackend } from '../backends/types.js';
 import type { DocumentChange, EditorMemento } from './types.js';
 import type { Position, Selection } from '../model/types.js';
 import type { EditorAction } from '../input/keyboard.js';
-import type {Scenario} from '../performance_analysis/benchmarkTypes.js';
+import type { Scenario } from '../performance_analysis/benchmarkTypes.js';
 
 export class Editor {
     private selection: Selection | null = null;
@@ -54,12 +54,8 @@ export class Editor {
     setSelection(anchor: Position, focus: Position): DocumentChange {
         const before = this.cursor;
         const previousSelection = this.selection;
-        const clampedAnchor = this.backend.offsetToPosition(
-            this.backend.positionToOffset(anchor),
-        );
-        const clampedFocus = this.backend.offsetToPosition(
-            this.backend.positionToOffset(focus),
-        );
+        const clampedAnchor = this.backend.offsetToPosition(this.backend.positionToOffset(anchor));
+        const clampedFocus = this.backend.offsetToPosition(this.backend.positionToOffset(focus));
         this.selection = { anchor: clampedAnchor, focus: clampedFocus };
         this.backend.moveCursor(clampedFocus);
         this.savedVerticalColumn = null;
@@ -247,13 +243,7 @@ export class Editor {
             } else if (cursor.line >= this.lineCount() - 1) {
                 cursor.column = this.positionAtEndOfLine(cursor.line).column;
                 this.savedVerticalColumn = null;
-                return this.finishMove(
-                    anchor,
-                    cursor,
-                    extendSelection,
-                    before,
-                    previousSelection,
-                );
+                return this.finishMove(anchor, cursor, extendSelection, before, previousSelection);
             } else {
                 cursor.line++;
             }

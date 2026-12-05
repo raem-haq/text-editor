@@ -64,7 +64,7 @@ export class DOMRenderer {
         let line = 0;
         while (
             line < this.textBox.children.length &&
-            this.textBox.children.item(line) !== lineElement 
+            this.textBox.children.item(line) !== lineElement
         ) {
             line++;
         }
@@ -73,7 +73,7 @@ export class DOMRenderer {
         const editor = this.lastEditor; // we want to use the editor that was last rendered, not the current one, because the mouse event may have been triggered before the current render.
         if (editor === null)
             throw new Error('Cannot map mouse positions before the initial render.');
-        
+
         // older browsers may not support caretPositionFromPoint, so we fall back to estimating the column based on the mouse position and the width of the text.
         const documentPosition = document.caretPositionFromPoint?.(event.clientX, event.clientY);
         if (documentPosition && lineElement.contains(documentPosition.offsetNode)) {
@@ -202,7 +202,7 @@ export class DOMRenderer {
             appendText(selectedEnd, text.length);
         }
     }
-    
+
     offsetWithinLine(line: HTMLDivElement, target: Node, targetOffset: number): number {
         const countBefore = (node: Node): number => {
             if (node === target) {

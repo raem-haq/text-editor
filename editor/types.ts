@@ -12,14 +12,7 @@ export type DocumentChange = {
     endLine: number;
 };
 
-export type HistoryCategory =
-    | 'backspace'
-    | 'cut'
-    | 'enter'
-    | 'insert'
-    | 'space'
-    | 'tab'
-    | null;
+export type HistoryCategory = 'backspace' | 'cut' | 'enter' | 'insert' | 'space' | 'tab' | null;
 
 export type EditorMemento = {
     readonly backend: BackendMemento;
