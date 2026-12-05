@@ -1,24 +1,23 @@
-import { test, expect } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { ArrayLinesBackend } from '../backends/arrayLines.js';
-import { PieceTableBackend } from '../backends/pieceTable.js'
+import { PieceTableBackend } from '../backends/pieceTable.js';
 import { GapBufferBackend } from '../backends/gapBuffer.js';
-import {TextBackend} from "../backends/types.js";
+import type { TextBackend } from '../backends/types.js';
 
-const backends: TextBackend[] = [
-  new ArrayLinesBackend(),
-  new PieceTableBackend(),
-  new GapBufferBackend(),
+type BackendFactory = (text?: string) => TextBackend;
+
+const implementations: Array<[string, BackendFactory]> = [
+  ['array lines', (text = '') => new ArrayLinesBackend(text)],
+  ['piece table', (text = '') => new PieceTableBackend(text)],
+  ['gap buffer', (text = '') => new GapBufferBackend(text)],
 ];
 
-test('inserting text puts it in the document in an array backend', () => {
-  const b = new ArrayLinesBackend();
-  b.insertText({ line: 0, column: 0 }, 'hi');
-  expect(b.text).toBe('hi');
-});
-
-test('inserting text puts it in the document in an array backend', () => {
-  const b = new PieceTableBackend();
-  b.insertText({ line: 0, column: 0 }, 'hi');
-  expect(b.text).toBe('hi');
+describe.each(implementations)('%s backend', (_name, createBackend) => {
+  test('inserts text at the beginning and in the middle', () => {
+    const backend = createBackend();
+    backend.insertText({ line: 0, column: 0 }, 'hello');
+    backend.insertText({ line: 0, column: 2 }, 'X');
+    expect(backend.text).toBe('heXllo');
+  });
 });
 
