@@ -1,239 +1,11 @@
-export {};
-
-import {
-    TextEditorState,
-    EditorHistory,
-    EditorAction,
-    pushToUndo,
-    insertCharacters,
-    handleEnter,
-    handleBackspace,
-    handleMovement,
-    handleTab,
-    removeSelectedText,
-    insertText,
-    undo,
-    redo,
-    ActionType,
-} from './script.js';
-
-const IMPLEMENTATION: string = 'baseline';
-const CSV_FILE_NAME: string = IMPLEMENTATION + '.csv';
-
-function timeFunction(func: () => any): number {
-    const N = 15;
-    const start = performance.now();
-    for (let i = 0; i < N; i++) {
-        func();
-    }
-    return (performance.now() - start) / N;
-}
-
-function createInitialState(): TextEditorState {
-    return {
-        lines: [''],
-        cursor: { line: 0, offset: 0 },
-        selection: null,
-        savedVerticalOffset: null,
-    };
-}
-
-function createHistory(): EditorHistory {
-    // function claims to do a lot, hehe
-    return {
-        undoStack: [],
-        redoStack: [],
-        openBlockCategory: null,
-        endBlockCursor: null,
-    };
-}
-
-function lengthOfSelection(state: TextEditorState): number {
-    const { selection } = state;
-    if (selection === null) return 0;
-
-    let { anchor: start, focus: end } = selection;
-
-    if (start.line > end.line || (start.line === end.line && start.offset > end.offset)) {
-        [start, end] = [end, start];
-    }
-
-    if (start.line === end.line) {
-        return Math.abs(end.offset - start.offset);
-    }
-
-    let total = state.lines[start.line]!.length - start.offset + 1;
-    for (let line = start.line + 1; line < end.line; line++) {
-        total += state.lines[line]!.length;
-    }
-    total += end.offset + 1;
-
-    return total;
-}
-
-function benchmarkCall(
-    context: BenchmarkScenario,
-    state: TextEditorState,
-    action: EditorAction,
-    functionName: string,
-    fn: () => void,
-): BenchmarkRow {
-    const payload = action.type === 'insert' ? action.text : null;
-
-    const currentLine = state.lines[state.cursor.line] ?? '';
-
-    const { documentChars, documentLines, payloadLength } = context;
-
-    return {
-        implementation: IMPLEMENTATION,
-        documentChars,
-        documentLines,
-        payloadLength,
-        operation: action.type as string,
-        functionName,
-        durationMS: timeFunction(fn),
-        cursorIndex: state.cursor.offset,
-        currentLineChars: currentLine.length,
-        selectionLength: lengthOfSelection(state),
-        timestamp: Date.now(),
-    };
-}
-
-function timeHandler(
-    context: BenchmarkScenario,
-    state: TextEditorState,
-    history: EditorHistory,
-    action: EditorAction,
-): BenchmarkRow[] {
-    const returnRows: BenchmarkRow[] = [];
-    const { type } = action;
-
-    if (type !== 'move') state.savedVerticalOffset = null;
-
-    switch (type) {
-        case 'move':
-            returnRows.push(
-                benchmarkCall(context, state, action, 'handleMovement', () =>
-                    handleMovement(state, action.key, action.shift),
-                ),
-            );
-            break;
-        case 'undo':
-            returnRows.push(
-                benchmarkCall(context, state, action, 'undo', () => undo(history, state)),
-            );
-            break;
-        case 'redo':
-            returnRows.push(
-                benchmarkCall(context, state, action, 'redo', () => redo(history, state)),
-            );
-            break;
-        case 'cut':
-            returnRows.push(
-                benchmarkCall(context, state, action, 'pushToUndo', () =>
-                    pushToUndo(state, history, type),
-                ),
-            );
-            returnRows.push(
-                benchmarkCall(context, state, action, 'removeSelectedText', () =>
-                    removeSelectedText(state),
-                ),
-            );
-            break;
-        case 'insert':
-            const { text, paste } = action;
-            returnRows.push(
-                benchmarkCall(context, state, action, 'pushToUndo', () =>
-                    pushToUndo(state, history, type),
-                ),
-            );
-            if (paste) {
-                returnRows.push(
-                    benchmarkCall(context, state, action, 'pasteText', () =>
-                        insertText(state, text),
-                    ),
-                );
-            } else {
-                returnRows.push(
-                    benchmarkCall(context, state, action, 'insertText', () =>
-                        insertCharacters(state, text),
-                    ),
-                );
-            }
-            break;
-        case 'backspace':
-            returnRows.push(
-                benchmarkCall(context, state, action, 'pushToUndo', () =>
-                    pushToUndo(state, history, type),
-                ),
-            );
-            returnRows.push(
-                benchmarkCall(context, state, action, 'handleBackspace', () =>
-                    handleBackspace(state),
-                ),
-            );
-            break;
-        case 'enter':
-            returnRows.push(
-                benchmarkCall(context, state, action, 'pushToUndo', () =>
-                    pushToUndo(state, history, type),
-                ),
-            );
-            returnRows.push(
-                benchmarkCall(context, state, action, 'handleEnter', () => handleEnter(state)),
-            );
-            break;
-        case 'tab':
-            returnRows.push(
-                benchmarkCall(context, state, action, 'pushToUndo', () =>
-                    pushToUndo(state, history, type),
-                ),
-            );
-            returnRows.push(
-                benchmarkCall(context, state, action, 'handleTab', () => handleTab(state)),
-            );
-            break;
-    }
-    returnRows.push(benchmarkCall(context, state, action, 'renderDOM', () => renderDOM(state)));
-    return returnRows;
-}
-
-function writeCSV(rows: BenchmarkRow[]): void {
-    if (rows.length === 0) return;
-
-    const headers = Object.keys(rows[0]!) as (keyof BenchmarkRow)[];
-
-    const escapeCSV = (value: unknown): string => `"${String(value ?? '').replace(/"/g, '""')}"`;
-
-    const csv = [
-        headers.map(escapeCSV).join(','),
-        ...rows.map((row) => headers.map((header) => escapeCSV(row[header])).join(',')),
-    ].join('\r\n');
-
-    const blob = new Blob([csv], {
-        type: 'text/csv;charset=utf-8;',
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = CSV_FILE_NAME;
-    link.click();
-
-    URL.revokeObjectURL(url);
-}
-
-function changeLines(state: TextEditorState, history: EditorHistory, newLines: string[]): void {
-    state.cursor = { line: 0, offset: 0 };
-    state.lines = newLines;
-    state.selection = null;
-    state.savedVerticalOffset = null;
-
-    history.undoStack = [];
-    history.redoStack = [];
-    history.openBlockCategory = null;
-}
+import { ArrayLinesBackend } from '../backends/arrayLines.js';
+import { PieceTableBackend } from '../backends/pieceTable.js';
+import { GapBufferBackend } from '../backends/gapBuffer.js';
+import type { TextBackend } from '../backends/types.js';
+import { Editor } from '../editor/editor.js';
+import { EditorHistory } from '../history/history.js';
+import type { ActionType, EditorAction } from '../input/keyboard.js';
+import { DOMRenderer } from '../view/domRenderer.js';
 
 type BenchmarkScenario = {
     documentChars: number;
@@ -243,38 +15,38 @@ type BenchmarkScenario = {
 
 type BenchmarkRow = {
     implementation: string;
-    operation: string;
-    functionName: string;
-    durationMS: number;
+    operation: ActionType;
+    opDuration: number;
+    renderDuration: number;
     cursorIndex: number;
+    currentLineChars: number;
     documentChars: number;
     documentLines: number;
-    currentLineChars: number;
     payloadLength: number;
     selectionLength: number;
-    timestamp: number;
 };
 
-function prepareState(
-    state: TextEditorState,
-    history: EditorHistory,
-    documentLines: number,
-    lineLength: number,
-    cursorPercent: number,
-): void {
-    const lines = Array.from({ length: Math.max(1, documentLines) }, () =>
-        'x'.repeat(Math.max(1, lineLength)),
-    );
+type Implementation = {
+    name: string;
+    createBackend: () => TextBackend;
+};
 
-    changeLines(state, history, lines);
+const implementations: Implementation[] = [
+    { name: 'ArrayLines', createBackend: () => new ArrayLinesBackend() },
+    { name: 'PieceTable', createBackend: () => new PieceTableBackend() },
+    { name: 'GapBuffer', createBackend: () => new GapBufferBackend() },
+];
 
-    const targetLine = Math.floor((lines.length - 1) / 2);
-    const targetColumn = Math.round(lines[targetLine]!.length * cursorPercent);
-
-    state.cursor = { line: targetLine, offset: targetColumn };
-    state.selection = null;
-    state.savedVerticalOffset = null;
-}
+const actionTypes: ActionType[] = [
+    'insert',
+    'enter',
+    'backspace',
+    'tab',
+    'cut',
+    'undo',
+    'redo',
+    'move',
+];
 
 function createPayload(length: number): string {
     return 'x'.repeat(Math.max(0, length));
@@ -283,7 +55,9 @@ function createPayload(length: number): string {
 function constructAction(type: ActionType, payloadLength: number): EditorAction {
     switch (type) {
         case 'insert':
-            return { type: 'insert', text: createPayload(payloadLength), paste: false };
+            return { type: 'insert', text: createPayload(payloadLength) };
+        case 'paste':
+            return { type: 'paste', text: createPayload(payloadLength) };
         case 'enter':
             return { type: 'enter' };
         case 'backspace':
@@ -299,12 +73,150 @@ function constructAction(type: ActionType, payloadLength: number): EditorAction 
         case 'move':
             return {
                 type: 'move',
-                key: payloadLength % 2 === 0 ? 'ArrowLeft' : 'ArrowRight', // doesn't test vertical movement
+                key: payloadLength % 2 === 0 ? 'ArrowLeft' : 'ArrowRight',
                 shift: false,
             };
-        default:
-            return { type: 'insert', text: '', paste: false };
     }
+}
+
+function prepareScenario(
+    editor: Editor,
+    documentLines: number,
+    lineLength: number,
+    cursorPercent: number,
+    payloadLength: number,
+): void {
+    editor.mimicScenario({
+        charsPerLine: lineLength,
+        documentLines,
+        payloadLength,
+    });
+
+    const targetLine = Math.floor((documentLines - 1) / 2);
+    const targetColumn = Math.round(lineLength * cursorPercent);
+    editor.setCursor({ line: targetLine, column: targetColumn });
+}
+
+function lengthOfSelection(editor: Editor): number {
+    const selection = editor.getSelection();
+    if (selection === null) return 0;
+
+    const { anchor, focus } = selection;
+    const start =
+        anchor.line < focus.line || (anchor.line === focus.line && anchor.column <= focus.column)
+            ? anchor
+            : focus;
+    const end = start === anchor ? focus : anchor;
+
+    if (start.line === end.line) return end.column - start.column;
+
+    let total = editor.backend.getLine(start.line).length - start.column + 1;
+    for (let line = start.line + 1; line < end.line; line++) {
+        total += editor.backend.getLine(line).length + 1;
+    }
+    total += end.column;
+    return total;
+}
+
+function prepareStateForAction( // makes sure action has a meaningful action.
+    editor: Editor,
+    history: EditorHistory,
+    action: EditorAction,
+    payloadLength: number,
+): void {
+    if (action.type !== 'undo' && action.type !== 'redo') {
+        if (action.type === 'cut') {
+            const cursor = editor.cursor;
+            const startColumn = Math.max(0, cursor.column - payloadLength);
+            editor.setSelection(
+                { line: cursor.line, column: startColumn },
+                { line: cursor.line, column: cursor.column },
+            );
+        }
+        return;
+    }
+
+    const setupAction: EditorAction = {
+        type: 'insert',
+        text: 'x',
+    };
+    history.record(editor, setupAction);
+    editor.apply(setupAction);
+
+    if (action.type === 'redo') {
+        history.undo(editor);
+    }
+}
+
+function timeOneAction(
+    implementation: Implementation,
+    documentLines: number,
+    lineLength: number,
+    cursorPercent: number,
+    payloadLength: number,
+    action: EditorAction,
+    renderer: DOMRenderer,
+): { opDuration: number; renderDuration: number; selectionLength: number } {
+    const editor = new Editor(implementation.createBackend());
+    const history = new EditorHistory();
+
+    prepareScenario(editor, documentLines, lineLength, cursorPercent, payloadLength);
+    prepareStateForAction(editor, history, action, payloadLength);
+
+    renderer.render(editor);
+
+    const selectionLength = lengthOfSelection(editor);
+    let opDuration = 0;
+    let renderDuration = 0;
+
+    if (action.type === 'undo') {
+        const start = performance.now();
+        history.undo(editor);
+        opDuration = performance.now() - start;
+
+        const renderStart = performance.now();
+        renderer.render(editor);
+        renderDuration = performance.now() - renderStart;
+    } else if (action.type === 'redo') {
+        const start = performance.now();
+        history.redo(editor);
+        opDuration = performance.now() - start;
+
+        const renderStart = performance.now();
+        renderer.render(editor);
+        renderDuration = performance.now() - renderStart;
+    } else {
+        const start = performance.now();
+        history.record(editor, action);
+        const change = editor.apply(action);
+        opDuration = performance.now() - start;
+
+        const renderStart = performance.now();
+        renderer.render(editor, change);
+        renderDuration = performance.now() - renderStart;
+    }
+
+    return { opDuration, renderDuration, selectionLength };
+}
+
+function writeCSV(rows: BenchmarkRow[]): void {
+    if (rows.length === 0) return;
+
+    const headers = Object.keys(rows[0]!) as (keyof BenchmarkRow)[];
+    const escapeCSV = (value: unknown): string => `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+    const csv = [
+        headers.map(escapeCSV).join(','),
+        ...rows.map((row) => headers.map((header) => escapeCSV(row[header])).join(',')),
+    ].join('\r\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'text-editor-benchmarks.csv';
+    link.click();
+    URL.revokeObjectURL(url);
 }
 
 function yieldToBrowser(): Promise<void> {
@@ -312,47 +224,87 @@ function yieldToBrowser(): Promise<void> {
 }
 
 async function test(): Promise<void> {
-    const documentNoLinesScales = [1, 10, 100, 1000];
+    const documentLineScales = [1, 10, 100, 1000];
     const lineLengthScales = [10, 100, 1000, 10000];
     const cursorPosScales = [0.0, 0.3, 0.6, 1.0];
-    // for simplicity we don't allow payload to have multiple lines
-    // but it would be useful to measure say paste.
     const payloadLengthScales = [10, 100, 1000, 10000];
+    const sampleCount = 15;
     const rows: BenchmarkRow[] = [];
 
-    let state = createInitialState();
-    let history = createHistory();
+    const textBox = document.querySelector<HTMLDivElement>('#text-box')!;
+    const placeholder = document.querySelector<HTMLDivElement>('#placeholder')!;
+    placeholder.textContent = 'Benchmark in progress';
+    const renderer = new DOMRenderer(textBox, placeholder);
 
-    for (const documentLines of documentNoLinesScales) {
-        for (const lineLength of lineLengthScales) {
-            for (const cursorPercent of cursorPosScales) {
-                for (const payloadLength of payloadLengthScales) {
-                    const context: BenchmarkScenario = {
-                        documentChars: documentLines * lineLength,
-                        documentLines,
-                        payloadLength,
-                    };
+    for (const implementation of implementations) {
+        for (const documentLines of documentLineScales) {
+            for (const lineLength of lineLengthScales) {
+                for (const cursorPercent of cursorPosScales) {
+                    for (const payloadLength of payloadLengthScales) {
+                        const context: BenchmarkScenario = {
+                            documentChars: documentLines * lineLength,
+                            documentLines,
+                            payloadLength,
+                        };
 
-                    for (const type of [
-                        'insert',
-                        'enter',
-                        'backspace',
-                        'tab',
-                        'cut',
-                        'undo',
-                        'redo',
-                        'move',
-                    ] as ActionType[]) {
-                        const action: EditorAction = constructAction(type, payloadLength);
-                        prepareState(state, history, documentLines, lineLength, cursorPercent);
-                        rows.push(...timeHandler(context, state, history, action));
-                        await yieldToBrowser();
+                        for (const type of actionTypes) {
+                            const action = constructAction(type, payloadLength);
+                            let opDuration = 0;
+                            let renderDuration = 0;
+                            let selectionLength = 0;
+                            let cursorIndex = 0;
+                            let currentLineChars = 0;
+
+                            for (let sample = 0; sample < sampleCount; sample++) {
+                                const editor = new Editor(implementation.createBackend());
+                                prepareScenario(
+                                    editor,
+                                    documentLines,
+                                    lineLength,
+                                    cursorPercent,
+                                    payloadLength,
+                                );
+
+                                cursorIndex = editor.cursor.column;
+                                currentLineChars = editor.backend.getLine(
+                                    editor.cursor.line,
+                                ).length;
+
+                                const result = timeOneAction(
+                                    implementation,
+                                    documentLines,
+                                    lineLength,
+                                    cursorPercent,
+                                    payloadLength,
+                                    action,
+                                    renderer,
+                                );
+                                opDuration += result.opDuration;
+                                renderDuration += result.renderDuration;
+                                selectionLength = result.selectionLength;
+                            }
+
+                            rows.push({
+                                implementation: implementation.name,
+                                operation: action.type,
+                                opDuration: opDuration / sampleCount,
+                                renderDuration: renderDuration / sampleCount,
+                                cursorIndex,
+                                currentLineChars,
+                                documentChars: context.documentChars,
+                                documentLines,
+                                payloadLength,
+                                selectionLength,
+                            });
+                            await yieldToBrowser();
+                        }
                     }
                 }
             }
         }
     }
 
+    placeholder.textContent = 'Benchmark complete';
     writeCSV(rows);
 }
 
