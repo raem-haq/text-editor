@@ -2,6 +2,7 @@ import type { TextBackend } from '../backends/types.js';
 import type { DocumentChange, EditorMemento } from './types.js';
 import type { Position, Selection } from '../model/types.js';
 import type { EditorAction } from '../input/keyboard.js';
+import type {Scenario} from '../performance_analysis/benchmarkTypes.js';
 
 export class Editor {
     private selection: Selection | null = null;
@@ -47,7 +48,7 @@ export class Editor {
         this.selection = null;
         this.savedVerticalColumn = null;
         this.backend.moveCursor(position);
-        return this.visualChange(before, previousSelection);
+        return this.caretChange(before, previousSelection);
     }
 
     setSelection(anchor: Position, focus: Position): DocumentChange {
@@ -62,7 +63,7 @@ export class Editor {
         this.selection = { anchor: clampedAnchor, focus: clampedFocus };
         this.backend.moveCursor(clampedFocus);
         this.savedVerticalColumn = null;
-        return this.visualChange(before, previousSelection);
+        return this.caretChange(before, previousSelection);
     }
 
     apply(action: EditorAction): DocumentChange {
@@ -86,6 +87,8 @@ export class Editor {
                 return this.emptyChange();
         }
     }
+
+    createScenario()
 
     copyText(): string {
         if (this.selection === null) return '';
@@ -271,7 +274,7 @@ export class Editor {
         if (!extendSelection) this.selection = null;
         else this.selection = { anchor, focus: cursor };
         this.backend.moveCursor(cursor);
-        return this.visualChange(before, previousSelection);
+        return this.caretChange(before, previousSelection);
     }
 
     private normalizedSelection(): { start: Position; end: Position } {
@@ -322,8 +325,8 @@ export class Editor {
             endLine: startLine + insertLineCount,
         };
     }
-
-    private visualChange(before: Position, previousSelection: Selection | null): DocumentChange {
+    // A change that doesn't modify the document but may modify the cursor or selection.
+    private caretChange(before: Position, previousSelection: Selection | null): DocumentChange {
         const positions = [before, this.cursor];
         if (previousSelection !== null) {
             positions.push(previousSelection.anchor, previousSelection.focus);

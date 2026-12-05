@@ -1,4 +1,5 @@
 import type { Position } from '../model/types.js';
+import { Scenario } from '../performance_analysis/benchmarkTypes.js';
 
 export type PieceTablePiece = {
     readonly source: 'original' | 'add';
@@ -55,4 +56,5 @@ export interface TextBackend {
     offsetToPosition(offset: number): Position;
     captureMemento(): BackendMemento;
     restoreMemento(memento: BackendMemento): void;
+    mimicScenario(scenario: Scenario) : void;
 }

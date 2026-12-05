@@ -1,5 +1,6 @@
 import type { BackendMemento, TextBackend } from './types.js';
 import type { Position } from '../model/types.js';
+import { Scenario } from '../performance_analysis/benchmarkTypes.js';
 
 type ArrayLinesMemento = Extract<BackendMemento, { kind: 'array-lines' }>;
 
@@ -160,6 +161,13 @@ export class ArrayLinesBackend implements TextBackend {
         this.lines = [...memento.lines];
         this.cursorPosition = { ...memento.cursor };
         this.rebuildLineOffsets();
+    }
+
+    mimicScenario(scenario: Scenario){
+        const {charsPerLine, documentLines} = scenario;
+        for (let i = 0; i < documentLines; i++){
+            this.lines[i] = "x".repeat(charsPerLine);
+        }
     }
 
     private rebuildLineOffsets(): void {
