@@ -67,7 +67,6 @@ export class Editor {
             case 'move':
                 return this.move(action.key, action.shift);
             case 'insert':
-                return this.insert(action.text);
             case 'paste':
                 return this.insert(action.text);
             case 'enter':
