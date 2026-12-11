@@ -6,12 +6,12 @@ type Piece = {
 };
 
 export type PieceNode = {
-    piece: Piece;
-    priority: number;
-    left: PieceNode | null;
-    right: PieceNode | null;
-    subTreeLength: number;
-    subtreeLines: number;
+    readonly piece: Piece;
+    readonly priority: number;
+    readonly left: PieceNode | null;
+    readonly right: PieceNode | null;
+    readonly subTreeLength: number;
+    readonly subtreeLines: number;
 };
 
 export class PieceTableTreap {
@@ -28,9 +28,19 @@ export class PieceTableTreap {
         };
     }
 
-    private update(n: PieceNode): void {
-        n.subTreeLength = n.piece.length + this.nodeTreeLen(n.left) + this.nodeTreeLen(n.right);
-        n.subtreeLines = n.piece.newlineCount + this.nodeLines(n.left) + this.nodeLines(n.right);
+    private replicateWithChildren(
+        n: PieceNode,
+        left: PieceNode | null,
+        right: PieceNode | null,
+    ): PieceNode {
+        return {
+            piece: n.piece,
+            priority: n.priority,
+            left,
+            right,
+            subTreeLength: n.piece.length + this.nodeTreeLen(left) + this.nodeTreeLen(right),
+            subtreeLines: n.piece.newlineCount + this.nodeLines(left) + this.nodeLines(right),
+        };
     }
 
     private nodeTreeLen(n: PieceNode | null): number {
@@ -62,13 +72,9 @@ export class PieceTableTreap {
         if (a === null) return b;
         if (b === null) return a;
         if (a.priority > b.priority) {
-            a.right = this.merge(a.right, b);
-            this.update(a);
-            return a;
+            return this.replicateWithChildren(a, a.left, this.merge(a.right, b));
         } else {
-            b.left = this.merge(a, b.left);
-            this.update(b);
-            return b;
+            return this.replicateWithChildren(b, this.merge(a, b.left), b.right);
         }
     }
 
@@ -79,8 +85,7 @@ export class PieceTableTreap {
         if (n === null) return { lTreap: null, rTreap: null };
         if (count <= this.nodeTreeLen(n.left)) {
             const { lTreap, rTreap } = this.split(n.left, count);
-            n.left = rTreap;
-            this.update(n);
+            this.replicateWithChildren(n, rTreap, n.right);
             return { lTreap, rTreap: n };
         }
 
@@ -89,12 +94,12 @@ export class PieceTableTreap {
         if (count < pieceEnd) {
             //splitting a piece.
             const leftPieceLength = count - leftLength;
-            const leftPiece = {
+            const leftPiece: Piece = {
                 ...n.piece,
                 length: leftPieceLength,
                 newlineCount: 0,
             };
-            const rightPiece = {
+            const rightPiece: Piece = {
                 ...n.piece,
                 start: n.piece.start + leftPieceLength,
                 length: n.piece.length - leftPieceLength,
@@ -108,8 +113,7 @@ export class PieceTableTreap {
             };
         } else {
             const { lTreap, rTreap } = this.split(n.right, count - leftLength - n.piece.length);
-            n.right = lTreap;
-            this.update(n);
+            this.replicateWithChildren(n, n.left, lTreap);
             return { lTreap: n, rTreap };
         }
     }
