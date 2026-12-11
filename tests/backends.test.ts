@@ -139,10 +139,7 @@ describe.each(implementations)('%s backend', (_name, createBackend) => {
         expect(backend.text).toBe(`before ${inserted}after`);
         expect(backend.getCursor()).toEqual({ line: 1, column: 1 });
 
-        backend.deleteRange(
-            { line: 0, column: 7 },
-            { line: 1, column: 1 },
-        );
+        backend.deleteRange({ line: 0, column: 7 }, { line: 1, column: 1 });
         expect(backend.text).toBe('before after');
     });
 });

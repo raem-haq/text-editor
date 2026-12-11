@@ -279,7 +279,7 @@ export class Editor {
     private positionAtEndOfLine(line: number): Position {
         return { line, column: this.backend.getLine(line).length };
     }
-    
+
     private lineCount(): number {
         return this.backend.lineCount;
     }
