@@ -1,9 +1,11 @@
-import type { BackendMemento, PieceTableNode, PieceTablePiece, TextBackend } from './types.js';
+import type { BackendMemento, TextBackend } from './types.js';
 import type { Position } from '../model/types.js';
 import type { Scenario } from '../performance_analysis/benchmarkTypes.js';
+import type { TreapNode } from "./treap.js";
+import {Treap} from "./treap.js";
 
-type Node = PieceTableNode;
-type Piece = PieceTablePiece;
+
+
 
 type PieceTableMemento = Extract<BackendMemento, { kind: 'piece-table' }>;
 
@@ -11,17 +13,17 @@ export class PieceTableBackend implements TextBackend {
     readonly kind = 'piece-table';
     private original: string;
     private addBuffer = '';
-    private root: Node | null = null;
+    private PTTreap = new Treap<Piece>;
     private cursorOffset = 0;
     private priorityState = 0x9e3779b9;
 
     constructor(text = '') {
         this.original = text;
-        this.root = this.treeForSource('original', 0, text.length);
+        this.root = this.PTTreap.insert({'original', 0, text.length}, 0);
     }
 
     get length(): number {
-        return this.subtreeLength(this.root);
+        return this.PTTreap.size;
     }
 
     get lineCount(): number {
@@ -29,7 +31,7 @@ export class PieceTableBackend implements TextBackend {
     }
 
     get text(): string {
-        const parts: string[] = [];
+        let parts = this.PTTreap.array;
         this.appendText(this.root, parts);
         return parts.join('');
     }
@@ -157,22 +159,22 @@ export class PieceTableBackend implements TextBackend {
         return this.findNewlineOffset(this.root, index);
     }
 
-    private findNewlineOffset(node: Node | null, index: number): number {
-        if (!node) throw new RangeError('Line is out of range.');
+    private findNewlineOffset(PTNode: PTNode | null, index: number): number {
+        if (!PTNode) throw new RangeError('Line is out of range.');
 
-        const leftNewlines = this.subtreeNewlineCount(node.left);
-        const leftLength = this.subtreeLength(node.left);
-        if (index < leftNewlines) return this.findNewlineOffset(node.left, index);
+        const leftNewlines = this.subtreeNewlineCount(PTNode.left);
+        const leftLength = this.subtreeLength(PTNode.left);
+        if (index < leftNewlines) return this.findNewlineOffset(PTNode.left, index);
 
         const pieceIndex = index - leftNewlines;
-        if (pieceIndex < node.pieceNewlineCount) {
-            return leftLength + this.newlineOffsetInPiece(node.piece, pieceIndex);
+        if (pieceIndex < PTNode.pieceNewlineCount) {
+            return leftLength + this.newlineOffsetInPiece(PTNode.piece, pieceIndex);
         }
 
         return (
             leftLength +
-            node.piece.length +
-            this.findNewlineOffset(node.right, pieceIndex - node.pieceNewlineCount)
+            PTNode.piece.length +
+            this.findNewlineOffset(PTNode.right, pieceIndex - PTNode.pieceNewlineCount)
         );
     }
 
@@ -213,27 +215,27 @@ export class PieceTableBackend implements TextBackend {
     }
 
     private appendRange(
-        node: Node | null,
+        PTNode: PTNode | null,
         start: number,
         end: number,
         baseOffset: number,
         parts: string[],
     ): void {
-        if (!node || start >= end) return;
+        if (!PTNode || start >= end) return;
 
-        const leftLength = this.subtreeLength(node.left);
+        const leftLength = this.subtreeLength(PTNode.left);
         const pieceStart = baseOffset + leftLength;
-        const pieceEnd = pieceStart + node.piece.length;
+        const pieceEnd = pieceStart + PTNode.piece.length;
         if (start < pieceStart) {
-            this.appendRange(node.left, start, end, baseOffset, parts);
+            this.appendRange(PTNode.left, start, end, baseOffset, parts);
         }
 
         const overlapStart = Math.max(start, pieceStart);
         const overlapEnd = Math.min(end, pieceEnd);
         if (overlapStart < overlapEnd) {
-            const sourceStart = node.piece.start + overlapStart - pieceStart;
+            const sourceStart = PTNode.piece.start + overlapStart - pieceStart;
             parts.push(
-                this.sourceFor(node.piece).slice(
+                this.sourceFor(PTNode.piece).slice(
                     sourceStart,
                     sourceStart + overlapEnd - overlapStart,
                 ),
@@ -241,15 +243,15 @@ export class PieceTableBackend implements TextBackend {
         }
 
         if (end > pieceEnd) {
-            this.appendRange(node.right, start, end, pieceEnd, parts);
+            this.appendRange(PTNode.right, start, end, pieceEnd, parts);
         }
     }
 
-    private appendText(node: Node | null, parts: string[]): void {
-        if (!node) return;
-        this.appendText(node.left, parts);
-        parts.push(this.readPiece(node.piece));
-        this.appendText(node.right, parts);
+    private appendText(PTNode: PTNode | null, parts: string[]): void {
+        if (!PTNode) return;
+        this.appendText(PTNode.left, parts);
+        parts.push(this.readPiece(PTNode.piece));
+        this.appendText(PTNode.right, parts);
     }
 
     private readPiece(piece: Piece): string {
@@ -260,11 +262,11 @@ export class PieceTableBackend implements TextBackend {
         return piece.source === 'original' ? this.original : this.addBuffer;
     }
 
-    private treeForSource(sourceName: Piece['source'], start: number, length: number): Node | null {
+    private treeForSource(sourceName: Piece['source'], start: number, length: number): PTNode | null {
         const source = sourceName === 'original' ? this.original : this.addBuffer;
         const end = start + length;
         let pieceStart = start;
-        let root: Node | null = null;
+        let root: PTNode | null = null;
         for (
             let newline = source.indexOf('\n', pieceStart);
             newline !== -1 && newline < end;
@@ -291,42 +293,42 @@ export class PieceTableBackend implements TextBackend {
         return root;
     }
 
-    private split(node: Node | null, offset: number): [Node | null, Node | null] {
-        if (!node) return [null, null];
+    private split(PTNode: PTNode | null, offset: number): [PTNode | null, PTNode | null] {
+        if (!PTNode) return [null, null];
 
-        const leftLength = this.subtreeLength(node.left);
-        const pieceEnd = leftLength + node.piece.length;
+        const leftLength = this.subtreeLength(PTNode.left);
+        const pieceEnd = leftLength + PTNode.piece.length;
         if (offset < leftLength) {
-            const [before, after] = this.split(node.left, offset);
-            return [before, this.withChildren(node, after, node.right)];
+            const [before, after] = this.split(PTNode.left, offset);
+            return [before, this.withChildren(PTNode, after, PTNode.right)];
         }
         if (offset > pieceEnd) {
-            const [before, after] = this.split(node.right, offset - pieceEnd);
-            return [this.withChildren(node, node.left, before), after];
+            const [before, after] = this.split(PTNode.right, offset - pieceEnd);
+            return [this.withChildren(PTNode, PTNode.left, before), after];
         }
         if (offset === leftLength) {
-            return [node.left, this.withChildren(node, null, node.right)];
+            return [PTNode.left, this.withChildren(PTNode, null, PTNode.right)];
         }
         if (offset === pieceEnd) {
-            return [this.withChildren(node, node.left, null), node.right];
+            return [this.withChildren(PTNode, PTNode.left, null), PTNode.right];
         }
 
         const leftPieceLength = offset - leftLength;
         const leftPiece = {
-            ...node.piece,
+            ...PTNode.piece,
             length: leftPieceLength,
         };
         const rightPiece = {
-            ...node.piece,
-            start: node.piece.start + leftPieceLength,
-            length: node.piece.length - leftPieceLength,
+            ...PTNode.piece,
+            start: PTNode.piece.start + leftPieceLength,
+            length: PTNode.piece.length - leftPieceLength,
         };
         const beforePiece = this.createNode(leftPiece);
         const afterPiece = this.createNode(rightPiece);
-        return [this.merge(node.left, beforePiece), this.merge(afterPiece, node.right)];
+        return [this.merge(PTNode.left, beforePiece), this.merge(afterPiece, PTNode.right)];
     }
 
-    private concatenate(left: Node | null, right: Node | null): Node | null {
+    private concatenate(left: PTNode | null, right: PTNode | null): PTNode | null {
         if (!left) return right;
         if (!right) return left;
 
@@ -353,29 +355,29 @@ export class PieceTableBackend implements TextBackend {
         return this.merge(this.merge(leftRest, last), this.merge(first, rightRest));
     }
 
-    private removeLast(node: Node): [Node | null, Node] {
-        if (!node.right) {
+    private removeLast(PTNode: PTNode): [PTNode | null, PTNode] {
+        if (!PTNode.right) {
             return [
-                node.left,
-                this.createNode(node.piece, node.priority, null, null, node.pieceNewlineCount),
+                PTNode.left,
+                this.createNode(PTNode.piece, PTNode.priority, null, null, PTNode.pieceNewlineCount),
             ];
         }
-        const [rest, last] = this.removeLast(node.right);
-        return [this.withChildren(node, node.left, rest), last];
+        const [rest, last] = this.removeLast(PTNode.right);
+        return [this.withChildren(PTNode, PTNode.left, rest), last];
     }
 
-    private removeFirst(node: Node): [Node, Node | null] {
-        if (!node.left) {
+    private removeFirst(PTNode: PTNode): [PTNode, PTNode | null] {
+        if (!PTNode.left) {
             return [
-                this.createNode(node.piece, node.priority, null, null, node.pieceNewlineCount),
-                node.right,
+                this.createNode(PTNode.piece, PTNode.priority, null, null, PTNode.pieceNewlineCount),
+                PTNode.right,
             ];
         }
-        const [first, rest] = this.removeFirst(node.left);
-        return [first, this.withChildren(node, rest, node.right)];
+        const [first, rest] = this.removeFirst(PTNode.left);
+        return [first, this.withChildren(PTNode, rest, PTNode.right)];
     }
 
-    private merge(left: Node | null, right: Node | null): Node | null {
+    private merge(left: PTNode | null, right: PTNode | null): PTNode | null {
         if (!left) return right;
         if (!right) return left;
         if (left.priority >= right.priority) {
@@ -387,14 +389,14 @@ export class PieceTableBackend implements TextBackend {
     private createNode(
         piece: Piece,
         priority = this.nextPriority(),
-        left: Node | null = null,
-        right: Node | null = null,
+        left: PTNode | null = null,
+        right: PTNode | null = null,
         pieceNewlineCount = this.countNewlinesInSource(
             this.sourceFor(piece),
             piece.start,
             piece.start + piece.length,
         ),
-    ): Node {
+    ): PTNode {
         return {
             piece,
             priority,
@@ -409,8 +411,8 @@ export class PieceTableBackend implements TextBackend {
         };
     }
 
-    private withChildren(node: Node, left: Node | null, right: Node | null): Node {
-        return this.createNode(node.piece, node.priority, left, right, node.pieceNewlineCount);
+    private withChildren(PTNode: PTNode, left: PTNode | null, right: PTNode | null): PTNode {
+        return this.createNode(PTNode.piece, PTNode.priority, left, right, PTNode.pieceNewlineCount);
     }
 
     private nextPriority(): number {
@@ -422,11 +424,11 @@ export class PieceTableBackend implements TextBackend {
         return this.priorityState;
     }
 
-    private subtreeLength(node: Node | null): number {
-        return node?.subtreeLength ?? 0;
+    private subtreeLength(PTNode: PTNode | null): number {
+        return PTNode?.subtreeLength ?? 0;
     }
 
-    private subtreeNewlineCount(node: Node | null): number {
-        return node?.subtreeNewlineCount ?? 0;
+    private subtreeNewlineCount(PTNode: PTNode | null): number {
+        return PTNode?.subtreeNewlineCount ?? 0;
     }
 }
