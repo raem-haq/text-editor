@@ -12,7 +12,7 @@ export interface TreapNode<T> {
 function makeNode<T>(value: T): TreapNode<T> {
     return {
         value,
-        priority: Math.random(),
+        priority: Math.random() * 10,
         left: null,
         right: null,
         length: 1,
@@ -65,8 +65,14 @@ function split<T>(
     }
 }
 
-function insert<T>(root: TreapNode<T>, v: T, index: number) {
+function insert<T>(root: TreapNode<T> | null, v: T, index: number): TreapNode<T> {
     let newNode = makeNode(v);
     let { lTreap, rTreap } = split(root, index);
-    return merge(merge(lTreap, newNode), rTreap);
+    return merge(merge(lTreap, newNode), rTreap)!;
+}
+
+function remove<T>(root: TreapNode<T> | null, index: number): TreapNode<T> | null {
+    const { lTreap: lT, rTreap: r } = split(root, index - 1);
+    const { rTreap: rT } = split(root, 1);
+    return merge(lT, rT);
 }
