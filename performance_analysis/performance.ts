@@ -224,11 +224,11 @@ function yieldToBrowser(): Promise<void> {
 }
 
 async function test(): Promise<void> {
-    const documentLineScales = [1, 10, 100, 1000];
-    const lineLengthScales = [10, 100, 1000, 10000];
-    const cursorPosScales = [0.0, 0.3, 0.6, 1.0];
-    const payloadLengthScales = [10, 100, 1000, 10000];
-    const sampleCount = 15;
+    const documentLineScales = [10, 100, 1000];
+    const lineLengthScales = [10, 1000, 10000];
+    const cursorPosScales = [0.0, 0.5, 1.0];
+    const payloadLengthScales = [10, 1000, 10000];
+    const sampleCount = 10;
     const rows: BenchmarkRow[] = [];
 
     const textBox = document.querySelector<HTMLDivElement>('#text-box')!;
