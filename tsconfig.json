@@ -15,5 +15,5 @@
         "isolatedModules": true,
         "skipLibCheck": true
     },
-    "exclude": ["performance_analysis", "build"]
+    "exclude": ["build"]
 }

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Text Editor Performance Benchmark</title>
+        <script type="module" src="build/performance_analysis/performance.js"></script>
+        <style>
+            body {
+                font-family: sans-serif;
+                margin: 2rem;
+            }
+
+            #editor-wrapper {
+                position: relative;
+                margin-top: 1rem;
+            }
+
+            #text-box {
+                display: flex;
+                flex-direction: column;
+                cursor: text;
+                position: relative;
+                min-height: 10em;
+                min-width: 10em;
+                white-space: pre-wrap;
+            }
+
+            #text-box > div {
+                min-height: 1.2em;
+            }
+
+            #placeholder {
+                position: absolute;
+                color: #999;
+                font-style: italic;
+                pointer-events: none;
+            }
+
+            #text-box .cursor {
+                display: inline-block;
+                width: 2px;
+                height: 1.2em;
+                background-color: currentColor;
+                vertical-align: text-bottom;
+                animation: blink 1s step-end infinite;
+            }
+
+            .selection {
+                background-color: #0066cc;
+                color: white;
+            }
+
+            @keyframes blink {
+                0%,
+                100% {
+                    opacity: 1;
+                }
+                50% {
+                    opacity: 0;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Text Editor Performance Benchmark</h1>
+        <p>Run the benchmark to compare the editor backends and download the results as a CSV.</p>
+        <button id="button" type="button">Run benchmark</button>
+        <div id="editor-wrapper">
+            <div id="placeholder">Benchmark output will appear here</div>
+            <div id="text-box"></div>
+        </div>
+    </body>
+</html>

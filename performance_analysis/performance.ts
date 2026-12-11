@@ -308,4 +308,8 @@ async function test(): Promise<void> {
     writeCSV(rows);
 }
 
-export const benchmarkRun = test();
+const button: HTMLButtonElement = document.querySelector('#button')!;
+
+button.addEventListener('click', test);
+
+//export const benchmarkRun = test();
