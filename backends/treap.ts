@@ -9,70 +9,82 @@ export interface TreapNode<T> {
     size: number;
 }
 
-function makeNode<T>(value: T): TreapNode<T> {
-    return {
-        value,
-        priority: Math.random() * 10,
-        left: null,
-        right: null,
-        length: 1,
-        size: 1,
-    };
-}
+export class Treap<T> {
+    private readonly root: TreapNode<T> | null = null;
 
-function update<T>(n: TreapNode<T>): void {
-    n.length = n.size + size(n.left) + size(n.right);
-}
-
-function size<T>(n: TreapNode<T> | null): number {
-    return n?.length ?? 0;
-}
-
-function toArray<T>(n: TreapNode<T> | null): T[] {
-    if (n === null) return [];
-    return toArray(n.left).concat(n.value).concat(toArray(n.right));
-}
-
-function merge<T>(a: TreapNode<T> | null, b: TreapNode<T> | null): TreapNode<T> | null {
-    if (a === null) return b;
-    if (b === null) return a;
-    if (a.priority > b.priority) {
-        a.right = merge(a.right, b);
-        update(a);
-        return a;
-    } else {
-        b.left = merge(a, b.left);
-        update(b);
-        return b;
+    private makeNode(value: T): TreapNode<T> {
+        return {
+            value,
+            priority: Math.random(),
+            left: null,
+            right: null,
+            length: 1,
+            size: 1,
+        };
     }
-}
 
-function split<T>(
-    n: TreapNode<T> | null,
-    count: number,
-): { lTreap: TreapNode<T> | null; rTreap: TreapNode<T> | null } {
-    if (n === null) return { lTreap: null, rTreap: null };
-    if (count <= size(n.left)) {
-        const { lTreap, rTreap } = split(n.left, count);
-        n.left = rTreap;
-        update(n);
-        return { lTreap, rTreap: n };
-    } else {
-        const { lTreap, rTreap } = split(n.right, count - size(n.left) - n.size);
-        n.right = lTreap;
-        update(n);
-        return { lTreap: n, rTreap };
+    private update(n: TreapNode<T>): void {
+        n.length = n.size + this.sizeNode(n.left) + this.sizeNode(n.right);
     }
-}
 
-function insert<T>(root: TreapNode<T> | null, v: T, index: number): TreapNode<T> {
-    let newNode = makeNode(v);
-    let { lTreap, rTreap } = split(root, index);
-    return merge(merge(lTreap, newNode), rTreap)!;
-}
+    private sizeNode(n: TreapNode<T> | null): number {
+        return n?.length ?? 0;
+    }
 
-function remove<T>(root: TreapNode<T> | null, index: number): TreapNode<T> | null {
-    const { lTreap: lT, rTreap: r } = split(root, index - 1);
-    const { rTreap: rT } = split(root, 1);
-    return merge(lT, rT);
+    size() {
+        return this.sizeNode(this.root);
+    }
+
+    private SubTreapToArray(n: TreapNode<T> | null): T[] {
+        if (n === null) return [];
+        return this.SubTreapToArray(n.left).concat(n.value).concat(this.SubTreapToArray(n.right));
+    }
+
+    toArray(): T[] {
+        return this.SubTreapToArray(this.root);
+    }
+
+    merge(a: TreapNode<T> | null, b: TreapNode<T> | null): TreapNode<T> | null {
+        if (a === null) return b;
+        if (b === null) return a;
+        if (a.priority > b.priority) {
+            a.right = this.merge(a.right, b);
+            this.update(a);
+            return a;
+        } else {
+            b.left = this.merge(a, b.left);
+            this.update(b);
+            return b;
+        }
+    }
+
+    split(
+        n: TreapNode<T> | null,
+        count: number,
+    ): { lTreap: TreapNode<T> | null; rTreap: TreapNode<T> | null } {
+        if (n === null) return { lTreap: null, rTreap: null };
+        if (count <= this.sizeNode(n.left)) {
+            const { lTreap, rTreap } = this.split(n.left, count);
+            n.left = rTreap;
+            this.update(n);
+            return { lTreap, rTreap: n };
+        } else {
+            const { lTreap, rTreap } = this.split(n.right, count - this.sizeNode(n.left) - n.size);
+            n.right = lTreap;
+            this.update(n);
+            return { lTreap: n, rTreap };
+        }
+    }
+
+    insert(v: T, index: number): TreapNode<T> {
+        let newNode = this.makeNode(v);
+        let { lTreap, rTreap } = this.split(this.root, index);
+        return this.merge(this.merge(lTreap, newNode), rTreap)!;
+    }
+
+    remove(index: number): TreapNode<T> | null {
+        const { lTreap: lT, rTreap: r } = this.split(this.root, index - 1);
+        const { rTreap: rT } = this.split(this.root, 1);
+        return this.merge(lT, rT);
+    }
 }
