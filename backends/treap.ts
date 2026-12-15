@@ -14,8 +14,12 @@ export type PieceNode = {
     readonly subtreeLines: number;
 };
 
+export type MakePiece = (source: Piece['source'], start: number, length: number) => Piece;
+
 export class PieceTableTreap {
     private _root: PieceNode | null = null;
+
+    constructor(private readonly makePiece: MakePiece) {}
 
     makeNode(p: Piece): PieceNode {
         return {
@@ -88,35 +92,27 @@ export class PieceTableTreap {
 
     split(n: PieceNode | null, count: number): [PieceNode | null, PieceNode | null] {
         if (n === null) return [null, null];
-        if (count <= this.nodeTreeLen(n.left)) {
-            const [before, after] = this.split(n.left, count);
-            this.replicateWithChildren(n, after, n.right);
-            return [before, n];
-        }
 
         const leftLength = this.nodeTreeLen(n.left);
+        if (count <= leftLength) {
+            const [before, after] = this.split(n.left, count);
+            return [before, this.replicateWithChildren(n, after, n.right)];
+        }
+
         const pieceEnd = leftLength + n.piece.length;
         if (count < pieceEnd) {
-            //splitting a piece.
+            //cut is inside a piece; must split piece.
             const leftPieceLength = count - leftLength;
-            const leftPiece: Piece = {
-                ...n.piece,
-                length: leftPieceLength,
-                newlineCount: 0,
-            };
-            const rightPiece: Piece = {
-                ...n.piece,
-                start: n.piece.start + leftPieceLength,
-                length: n.piece.length - leftPieceLength,
-                newlineCount: 0,
-            };
-            const beforePiece = this.makeNode(leftPiece);
-            const afterPiece = this.makeNode(rightPiece);
-            return [this.merge(n.left, beforePiece), this.merge(afterPiece, n.right)];
+            const { source, start, length } = n.piece;
+
+            const before = this.makeNode(this.makePiece(source, start, leftPieceLength));
+            const after = this.makeNode(
+                this.makePiece(source, start + leftPieceLength, length - leftPieceLength),
+            );
+            return [this.merge(n.left, before), this.merge(after, n.right)];
         } else {
             const [before, after] = this.split(n.right, count - leftLength - n.piece.length);
-            this.replicateWithChildren(n, n.left, before);
-            return [n, after];
+            return [this.replicateWithChildren(n, n.left, before), after];
         }
     }
 
@@ -129,8 +125,8 @@ export class PieceTableTreap {
 
     remove(index: number): PieceNode | null {
         const [before, after] = this.split(this._root, index);
-        const [, removed] = this.split(after, 1);
-        this._root = this.merge(before, removed);
+        const [, remaining] = this.split(after, 1);
+        this._root = this.merge(before, remaining);
         return this._root;
     }
 
