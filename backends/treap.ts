@@ -86,15 +86,12 @@ export class PieceTableTreap {
         }
     }
 
-    split(
-        n: PieceNode | null,
-        count: number,
-    ): { lTreap: PieceNode | null; rTreap: PieceNode | null } {
-        if (n === null) return { lTreap: null, rTreap: null };
+    split(n: PieceNode | null, count: number): [PieceNode | null, PieceNode | null] {
+        if (n === null) return [null, null];
         if (count <= this.nodeTreeLen(n.left)) {
-            const { lTreap, rTreap } = this.split(n.left, count);
-            this.replicateWithChildren(n, rTreap, n.right);
-            return { lTreap, rTreap: n };
+            const [before, after] = this.split(n.left, count);
+            this.replicateWithChildren(n, after, n.right);
+            return [before, n];
         }
 
         const leftLength = this.nodeTreeLen(n.left);
@@ -115,28 +112,25 @@ export class PieceTableTreap {
             };
             const beforePiece = this.makeNode(leftPiece);
             const afterPiece = this.makeNode(rightPiece);
-            return {
-                lTreap: this.merge(n.left, beforePiece),
-                rTreap: this.merge(afterPiece, n.right),
-            };
+            return [this.merge(n.left, beforePiece), this.merge(afterPiece, n.right)];
         } else {
-            const { lTreap, rTreap } = this.split(n.right, count - leftLength - n.piece.length);
-            this.replicateWithChildren(n, n.left, lTreap);
-            return { lTreap: n, rTreap };
+            const [before, after] = this.split(n.right, count - leftLength - n.piece.length);
+            this.replicateWithChildren(n, n.left, before);
+            return [n, after];
         }
     }
 
     insert(v: Piece, index: number): PieceNode {
         let newNode = this.makeNode(v);
-        let { lTreap, rTreap } = this.split(this._root, index);
-        this._root = this.merge(this.merge(lTreap, newNode), rTreap);
+        let [before, after] = this.split(this._root, index);
+        this._root = this.merge(this.merge(before, newNode), after);
         return this._root!;
     }
 
     remove(index: number): PieceNode | null {
-        const { lTreap: lT, rTreap: r } = this.split(this._root, index);
-        const { rTreap: rT } = this.split(r, 1);
-        this._root = this.merge(lT, rT);
+        const [before, after] = this.split(this._root, index);
+        const [, removed] = this.split(after, 1);
+        this._root = this.merge(before, removed);
         return this._root;
     }
 
