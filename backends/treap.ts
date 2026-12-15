@@ -1,4 +1,4 @@
-type Piece = {
+export type Piece = {
     readonly source: 'original' | 'add';
     readonly start: number;
     readonly length: number;
@@ -15,9 +15,9 @@ export type PieceNode = {
 };
 
 export class PieceTableTreap {
-    private root: PieceNode | null = null;
+    private _root: PieceNode | null = null;
 
-    private makeNode(p: Piece): PieceNode {
+    makeNode(p: Piece): PieceNode {
         return {
             piece: p,
             priority: Math.random(),
@@ -52,11 +52,19 @@ export class PieceTableTreap {
     }
 
     get size() {
-        return this.nodeTreeLen(this.root);
+        return this.nodeTreeLen(this._root);
     }
 
     get lines() {
-        return this.nodeLines(this.root);
+        return this.nodeLines(this._root);
+    }
+
+    get root(): PieceNode | null {
+        return this._root;
+    }
+
+    set root(n: PieceNode | null) {
+        this._root = n;
     }
 
     private SubTreapToArray(n: PieceNode | null): Piece[] {
@@ -65,7 +73,7 @@ export class PieceTableTreap {
     }
 
     get array(): Piece[] {
-        return this.SubTreapToArray(this.root);
+        return this.SubTreapToArray(this._root);
     }
 
     merge(a: PieceNode | null, b: PieceNode | null): PieceNode | null {
@@ -120,15 +128,31 @@ export class PieceTableTreap {
 
     insert(v: Piece, index: number): PieceNode {
         let newNode = this.makeNode(v);
-        let { lTreap, rTreap } = this.split(this.root, index);
-        this.root = this.merge(this.merge(lTreap, newNode), rTreap);
-        return this.root!;
+        let { lTreap, rTreap } = this.split(this._root, index);
+        this._root = this.merge(this.merge(lTreap, newNode), rTreap);
+        return this._root!;
     }
 
     remove(index: number): PieceNode | null {
-        const { lTreap: lT, rTreap: r } = this.split(this.root, index);
+        const { lTreap: lT, rTreap: r } = this.split(this._root, index);
         const { rTreap: rT } = this.split(r, 1);
-        this.root = this.merge(lT, rT);
-        return this.root;
+        this._root = this.merge(lT, rT);
+        return this._root;
+    }
+
+    private detachLast(node: PieceNode): [PieceNode | null, PieceNode] {
+        if (!node.right) {
+            return [node.left, this.replicateWithChildren(node, null, null)];
+        }
+        const [rest, last] = this.detachLast(node.right);
+        return [this.replicateWithChildren(node, node.left, rest), last];
+    }
+
+    private detachFirst(node: PieceNode): [PieceNode, PieceNode | null] {
+        if (!node.left) {
+            return [this.replicateWithChildren(node, null, null), node.right];
+        }
+        const [first, rest] = this.detachFirst(node.left);
+        return [first, this.replicateWithChildren(node, rest, node.right)];
     }
 }

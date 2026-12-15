@@ -1,5 +1,6 @@
 import type { Position } from '../model/types.js';
 import { Scenario } from '../performance_analysis/benchmarkTypes.js';
+import type { PieceNode } from './treap.js';
 
 export type BackendMemento =
     | {
@@ -18,7 +19,7 @@ export type BackendMemento =
           readonly kind: 'piece-table';
           readonly original: string;
           readonly addBuffer: string;
-          readonly root: PTNode | null;
+          readonly treap: PieceNode | null;
           readonly cursorOffset: number;
           readonly priorityState: number;
       };

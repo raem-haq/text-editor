@@ -1,11 +1,8 @@
 import type { BackendMemento, TextBackend } from './types.js';
 import type { Position } from '../model/types.js';
 import type { Scenario } from '../performance_analysis/benchmarkTypes.js';
-import type { TreapNode } from "./treap.js";
-import {Treap} from "./treap.js";
-
-
-
+import { PieceTableTreap } from './treap.js';
+import type { PieceNode, Piece } from './treap.js';
 
 type PieceTableMemento = Extract<BackendMemento, { kind: 'piece-table' }>;
 
@@ -13,27 +10,33 @@ export class PieceTableBackend implements TextBackend {
     readonly kind = 'piece-table';
     private original: string;
     private addBuffer = '';
-    private PTTreap = new Treap<Piece>;
+    private readonly treap = new PieceTableTreap();
     private cursorOffset = 0;
     private priorityState = 0x9e3779b9;
 
     constructor(text = '') {
         this.original = text;
-        this.root = this.PTTreap.insert({'original', 0, text.length}, 0);
+        this.treap.insert(
+            {
+                source: 'original',
+                start: 0,
+                length: text.length,
+                newlineCount: (text.match(/o/g) || []).length, // ||[] catches the case when there are no matches and .match returns null
+            },
+            0,
+        );
     }
 
     get length(): number {
-        return this.PTTreap.size;
+        return this.treap.size;
     }
 
     get lineCount(): number {
-        return this.subtreeNewlineCount(this.root) + 1;
+        return this.treap.lines;
     }
 
     get text(): string {
-        let parts = this.PTTreap.array;
-        this.appendText(this.root, parts);
-        return parts.join('');
+        // HELP
     }
 
     getLine(line: number): string {
@@ -117,7 +120,7 @@ export class PieceTableBackend implements TextBackend {
             kind: 'piece-table',
             original: this.original,
             addBuffer: this.addBuffer,
-            root: this.root,
+            treap: this.treap,
             cursorOffset: this.cursorOffset,
             priorityState: this.priorityState,
         };
@@ -262,7 +265,11 @@ export class PieceTableBackend implements TextBackend {
         return piece.source === 'original' ? this.original : this.addBuffer;
     }
 
-    private treeForSource(sourceName: Piece['source'], start: number, length: number): PTNode | null {
+    private treeForSource(
+        sourceName: Piece['source'],
+        start: number,
+        length: number,
+    ): PTNode | null {
         const source = sourceName === 'original' ? this.original : this.addBuffer;
         const end = start + length;
         let pieceStart = start;
@@ -355,66 +362,6 @@ export class PieceTableBackend implements TextBackend {
         return this.merge(this.merge(leftRest, last), this.merge(first, rightRest));
     }
 
-    private removeLast(PTNode: PTNode): [PTNode | null, PTNode] {
-        if (!PTNode.right) {
-            return [
-                PTNode.left,
-                this.createNode(PTNode.piece, PTNode.priority, null, null, PTNode.pieceNewlineCount),
-            ];
-        }
-        const [rest, last] = this.removeLast(PTNode.right);
-        return [this.withChildren(PTNode, PTNode.left, rest), last];
-    }
-
-    private removeFirst(PTNode: PTNode): [PTNode, PTNode | null] {
-        if (!PTNode.left) {
-            return [
-                this.createNode(PTNode.piece, PTNode.priority, null, null, PTNode.pieceNewlineCount),
-                PTNode.right,
-            ];
-        }
-        const [first, rest] = this.removeFirst(PTNode.left);
-        return [first, this.withChildren(PTNode, rest, PTNode.right)];
-    }
-
-    private merge(left: PTNode | null, right: PTNode | null): PTNode | null {
-        if (!left) return right;
-        if (!right) return left;
-        if (left.priority >= right.priority) {
-            return this.withChildren(left, left.left, this.merge(left.right, right));
-        }
-        return this.withChildren(right, this.merge(left, right.left), right.right);
-    }
-
-    private createNode(
-        piece: Piece,
-        priority = this.nextPriority(),
-        left: PTNode | null = null,
-        right: PTNode | null = null,
-        pieceNewlineCount = this.countNewlinesInSource(
-            this.sourceFor(piece),
-            piece.start,
-            piece.start + piece.length,
-        ),
-    ): PTNode {
-        return {
-            piece,
-            priority,
-            pieceNewlineCount,
-            left,
-            right,
-            subtreeLength: this.subtreeLength(left) + piece.length + this.subtreeLength(right),
-            subtreeNewlineCount:
-                this.subtreeNewlineCount(left) +
-                pieceNewlineCount +
-                this.subtreeNewlineCount(right),
-        };
-    }
-
-    private withChildren(PTNode: PTNode, left: PTNode | null, right: PTNode | null): PTNode {
-        return this.createNode(PTNode.piece, PTNode.priority, left, right, PTNode.pieceNewlineCount);
-    }
-
     private nextPriority(): number {
         let value = this.priorityState;
         value ^= value << 13;
@@ -422,13 +369,5 @@ export class PieceTableBackend implements TextBackend {
         value ^= value << 5;
         this.priorityState = value >>> 0;
         return this.priorityState;
-    }
-
-    private subtreeLength(PTNode: PTNode | null): number {
-        return PTNode?.subtreeLength ?? 0;
-    }
-
-    private subtreeNewlineCount(PTNode: PTNode | null): number {
-        return PTNode?.subtreeNewlineCount ?? 0;
     }
 }
